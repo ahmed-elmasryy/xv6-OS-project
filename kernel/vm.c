@@ -142,9 +142,68 @@ walkaddr(pagetable_t pagetable, uint64 va)
 
 
 #if defined(LAB_PGTBL) || defined(SOL_MMAP) || defined(SOL_COW)
+// Recursively print a page-table tree.
+//
+// level:
+//   2 = root page table
+//   1 = middle page table
+//   0 = bottom page table
+//
+// prefix stores the virtual-address indexes from the parent levels.
+static void
+vmprint_recursive(pagetable_t pagetable, int level, uint64 prefix)
+{
+  // Each page-table page contains 512 entries.
+  for(int i = 0; i < 512; i++){
+
+    pte_t pte = pagetable[i];
+
+    // Ignore invalid entries.
+    if((pte & PTE_V) == 0)
+      continue;
+
+    // Reconstruct the virtual address represented by this entry.
+    uint64 va = prefix | ((uint64)i << PXSHIFT(level));
+
+    // Print indentation according to the tree depth.
+    // Root:       ..
+    // Middle:     .. ..
+    // Bottom:     .. .. ..
+    for(int j = 0; j < 3 - level; j++){
+      printf("..");
+      if(j < 2 - level)
+        printf(" ");
+    }
+
+    // Print virtual address, raw PTE, and physical address.
+    printf("%p: pte %p pa %p\n",
+           (void*)va,
+           (void*)pte,
+           (void*)PTE2PA(pte));
+
+    // An entry with no R, W, or X permission points
+    // to another page-table page rather than a data page.
+    int is_leaf = (pte & (PTE_R | PTE_W | PTE_X)) != 0;
+
+    if(!is_leaf && level > 0){
+
+      // Extract the physical address of the next-level table.
+      pagetable_t child = (pagetable_t)PTE2PA(pte);
+
+      // Recursively visit the next level.
+      vmprint_recursive(child, level - 1, va);
+    }
+  }
+}
+
 void
-vmprint(pagetable_t pagetable) {
-  // your code here
+vmprint(pagetable_t pagetable)
+{
+  // Print the physical address of the root page table.
+  printf("page table %p\n", (void*)pagetable);
+
+  // Start traversal from level 2 (root).
+  vmprint_recursive(pagetable, 2, 0);
 }
 #endif
 
