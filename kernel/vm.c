@@ -169,6 +169,7 @@ vmprint_recursive(pagetable_t pagetable, int level, uint64 prefix)
     // Root:       ..
     // Middle:     .. ..
     // Bottom:     .. .. ..
+    printf(" ");
     for(int j = 0; j < 3 - level; j++){
       printf("..");
       if(j < 2 - level)
